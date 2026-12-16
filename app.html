@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <title>MyPark · Map</title>
+  <meta name="description" content="Plan where to park on campus before you leave. A student concept prototype with simulated data.">
+  <meta name="theme-color" content="#f2f2f7">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23007aff'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='800' font-size='19' text-anchor='middle' fill='white'%3EP%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+  <link href="css/base.css" rel="stylesheet">
+  <link href="css/app.css" rel="stylesheet">
+  <script>
+    // set the theme before first paint
+    (function () {
+      var t = 'auto';
+      try { t = (JSON.parse(localStorage.getItem('mypark:v1') || '{}').theme) || 'auto'; } catch (e) {}
+      var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
+</head>
+<body>
+  <h1 class="vh">MyPark map: plan where to park on campus</h1>
+  <div id="map" role="region" aria-label="Map"></div>
+
+  <aside class="panel glass" id="panel" aria-label="MyPark">
+    <div class="grab" id="grab" aria-hidden="true"><span></span></div>
+    <div class="searchrow" id="searchrow">
+      <div class="searchbox" id="searchbox">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+        <label class="vh" for="q">Search campus places and parking</label>
+        <input id="q" type="search" placeholder="Search campus" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-controls="pbody" aria-expanded="false">
+        <button class="clr" id="qclr" aria-label="Clear search"><svg class="ico" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+      </div>
+      <a class="avatar" href="index.html" title="About MyPark" aria-label="About MyPark"><span class="logo">P</span></a>
+    </div>
+    <div class="pbody" id="pbody"></div>
+  </aside>
+
+  <div class="timebar glass" id="timebar" role="group" aria-label="Departure time">
+    <button class="tplay" id="tplay" aria-label="Play the day"><svg class="ico" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
+    <div class="tmid">
+      <div class="ttop">
+        <output id="tout" for="trange">11:50 AM</output>
+        <div class="tdays" id="tdays" role="radiogroup" aria-label="Day of the week"></div>
+      </div>
+      <label class="vh" for="trange">Leave at</label>
+      <input type="range" id="trange" min="420" max="1140" step="5" value="710">
+      <div class="tticks" aria-hidden="true"><span>7a</span><span>9a</span><span>11a</span><span>1p</span><span>3p</span><span>5p</span><span>7p</span></div>
+    </div>
+    <button class="tnow" id="tnow">Now</button>
+  </div>
+
+  <div class="mapctl" id="mapctl">
+    <div class="ctlgroup glass">
+      <button id="btnLayers" aria-label="Map settings" aria-expanded="false" aria-controls="layersPop" title="Map settings">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M12 4l8.5 4.5L12 13 3.5 8.5z"/><path d="M3.5 12.5L12 17l8.5-4.5M3.5 16.5L12 21l8.5-4.5"/></svg>
+      </button>
+      <button id="btnLocate" aria-label="Use my location" title="Use my location">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M20 4L4 11l7 2 2 7z"/></svg>
+      </button>
+    </div>
+    <div class="ctlgroup glass"><button id="btn3d" aria-pressed="false" title="Tilt the map">3D</button></div>
+    <button class="compass glass hide" id="compass" aria-label="Point the map north" title="Point north">
+      <svg viewBox="0 0 30 30"><path d="M15 4l4 11h-8z" fill="var(--red)"/><path d="M15 26l-4-11h8z" fill="var(--ink-3)"/><text x="15" y="10.5" font-size="0" fill="#fff">N</text></svg>
+    </button>
+  </div>
+
+  <div class="popover glass" id="layersPop" hidden role="dialog" aria-label="Map settings">
+    <h3>Map</h3>
+    <div class="lab">Appearance</div>
+    <div class="seg" id="themeSeg" role="radiogroup" aria-label="Appearance">
+      <button role="radio" data-theme-opt="auto">Auto</button>
+      <button role="radio" data-theme-opt="light">Light</button>
+      <button role="radio" data-theme-opt="dark">Dark</button>
+    </div>
+    <div class="lab">Show</div>
+    <button class="tog" role="switch" id="togTraffic" aria-checked="true"><span>Traffic on route<small>Simulated congestion colors</small></span><span class="sw"></span></button>
+    <button class="tog" role="switch" id="togLabels" aria-checked="true"><span>Parking labels<small>Fullness on every lot</small></span><span class="sw"></span></button>
+    <button class="tog" role="switch" id="togGame" aria-checked="false"><span>Game day<small>Simulated 6 PM home game</small></span><span class="sw"></span></button>
+  </div>
+
+  <div class="navtop" id="navtop" hidden aria-live="polite"></div>
+  <div class="navbot glass" id="navbot" hidden></div>
+  <button class="recenter glass" id="recenter" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M20 4L4 11l7 2 2 7z"/></svg>Re-center</button>
+  <div class="pickbar glass" id="pickbar" hidden><span>Tap the map to set Home</span><button id="pickCancel">Cancel</button></div>
+  <div class="ctx glass" id="ctx" hidden role="menu"></div>
+  <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
