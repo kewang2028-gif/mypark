@@ -62,9 +62,25 @@ const MP = (() => {
 
   const NO_VIS = 'UNC lists this as visitor parking. Its published hourly option for students and employees is Rams Head or a meter, so this profile leaves it out.';
   const PATIENT = 'UNC reserves this deck for patients and visitors. Students and employees may use it on weekdays only for medical appointments, so this profile leaves it out.';
+  const NOT_VISITOR = 'Not on UNC’s visitor parking list (Rams Head, Morehead, Raleigh Road and meters), so the pay-hourly profile leaves it out.';
+  // A UNC permit deck added from the campus list. Location from OpenStreetMap; fill curve is simulated.
+  function permitDeck(name, short, street, ll, drive, exposure, curve, approx) {
+    return {
+      name, short, kind: 'deck', pay: 'Permit deck', ll, street, permitDeck: true, approxLoc: !!approx,
+      drive, searchK: 1.25, exposure, eventOcc: exposure * .7, exit: exposure,
+      curve,
+      steps: ['Head west on NC 54 (Raleigh Rd) toward campus.', `Follow signs to ${name} on ${street}.`],
+      verified: `${approx ? 'Approximate location' : 'Location'} from OpenStreetMap. UNC’s parking site doesn’t publicly list which permits this deck takes, so access here follows the permit deck you choose. Weekdays 5 p.m.–7:30 a.m., campus parking needs a permit.`,
+      access: {
+        commuter: { ok: false, label: 'Other permit', note: '' }, // decided by accessOf()
+        pr: { ok: false, label: 'Permit deck', note: 'A park-and-ride permit doesn’t cover a campus deck in this scenario.' },
+        visitor: { ok: false, label: 'Permit only', note: NOT_VISITOR },
+      },
+    };
+  }
   const LOTS = {
     kfbsdeck: {
-      name: 'Business School Parking Deck', short: 'Business School Deck', kind: 'deck', pay: 'Permit deck', ll: [35.9001, -79.0461],
+      name: 'Business School Parking Deck', short: 'Business School Deck', kind: 'deck', pay: 'Permit deck', ll: [35.9001, -79.0461], permitDeck: true,
       drive: 11, searchK: 1.3, exposure: .9, eventOcc: 1, exit: .9,
       curve: [[420, 22], [480, 48], [540, 70], [600, 82], [660, 89], [690, 93], [720, 97], [750, 100], [780, 99], [840, 93], [900, 84], [960, 68], [1020, 48], [1080, 32], [1140, 22]],
       steps: ['Head west on NC 54 (Raleigh Rd), then take US 15-501 South.', 'Turn right onto Manning Dr.', 'Turn left onto Skipper Bowles Dr and follow it around the Smith Center.', 'The Business School Parking Deck is ahead.'],
@@ -123,6 +139,20 @@ const MP = (() => {
         visitor: { ok: true, label: 'Hourly', note: 'Pay hourly. UNC lists Dogwood for UNC Health patients and visitors.' },
       },
     },
+    belltower: permitDeck('Bell Tower Parking Deck', 'Bell Tower Deck', 'South Rd', [35.90672, -79.05009], 12, .9,
+      [[420, 30], [480, 60], [540, 82], [600, 92], [660, 95], [720, 96], [780, 95], [840, 92], [900, 85], [960, 70], [1020, 45], [1080, 28], [1140, 20]]),
+    cardinal: permitDeck('Cardinal Parking Deck', 'Cardinal Deck', '3 West Dr', [35.90275, -79.05253], 12, .6,
+      [[420, 45], [480, 72], [540, 88], [600, 94], [660, 96], [720, 95], [780, 94], [840, 92], [900, 86], [960, 72], [1020, 52], [1080, 40], [1140, 34]]),
+    cobb: permitDeck('Cobb Parking Deck', 'Cobb Deck', '365 Paul Green Dr', [35.9118, -79.04538], 10, .6,
+      [[420, 40], [480, 55], [540, 70], [600, 80], [660, 85], [720, 86], [780, 86], [840, 83], [900, 78], [960, 68], [1020, 55], [1080, 48], [1140, 45]]),
+    craige: permitDeck('Craige Parking Deck', 'Craige Deck', 'Manning Dr', [35.903, -79.0467], 10, .8,
+      [[420, 55], [480, 60], [540, 68], [600, 74], [660, 78], [720, 79], [780, 80], [840, 78], [900, 74], [960, 68], [1020, 62], [1080, 60], [1140, 60]]),
+    jackson: permitDeck('Jackson Parking Deck', 'Jackson Deck', 'Jackson Cir', [35.90189, -79.05033], 12, .6,
+      [[420, 38], [480, 66], [540, 85], [600, 93], [660, 96], [720, 95], [780, 95], [840, 93], [900, 84], [960, 66], [1020, 44], [1080, 32], [1140, 26]]),
+    mccauley: permitDeck('McCauley Parking Deck', 'McCauley Deck', '301 Pittsboro St', [35.9079, -79.0545], 13, .5,
+      [[420, 25], [480, 50], [540, 72], [600, 84], [660, 90], [720, 91], [780, 90], [840, 86], [900, 78], [960, 62], [1020, 42], [1080, 30], [1140, 24]], true),
+    sog: permitDeck('School of Government Parking Deck', 'Government Deck', 'South Rd', [35.90996, -79.04264], 9, .8,
+      [[420, 18], [480, 40], [540, 62], [600, 74], [660, 80], [720, 82], [780, 81], [840, 77], [900, 68], [960, 52], [1020, 34], [1080, 22], [1140, 16]], true),
     friday: {
       name: 'Friday Center Park & Ride', short: 'Friday Center P&R', kind: 'pr', pay: 'Park & ride', ll: [35.8995, -79.0135],
       drive: 4, searchK: 1, exposure: 0, eventOcc: .6, exit: .25,
@@ -164,21 +194,47 @@ const MP = (() => {
   };
   const STAY = 120, REROUTE = 12, DAY_A = 420, DAY_B = 1140;
 
+  /* ── access ── */
+  const DEFAULT_PERMIT = 'kfbsdeck';
+  const PERMIT_DECKS = () => Object.values(LOTS).filter(l => l.permitDeck);
+  // st: { profile, permit }. Permit decks are only open to a commuter whose permit is for that deck.
+  function accessOf(lot, st) {
+    if (st.profile === 'commuter' && lot.permitDeck) {
+      return lot.id === (st.permit || DEFAULT_PERMIT)
+        ? { ok: true, label: 'Your permit', note: 'This is your permit deck. UNC ties each daytime permit to one parking location.' }
+        : { ok: false, label: 'Other permit', note: 'UNC ties each daytime permit to one parking location. Make this your permit deck to plan with it.' };
+    }
+    return lot.access[st.profile];
+  }
+
   /* ── place helpers ── */
-  function lotsFor(place) {
-    if (place.lots) return place.lots;
-    const car = Object.values(LOTS).filter(l => l.kind !== 'pr')
-      .sort((a, b) => distM(a.ll, place.ll) - distM(b.ll, place.ll)).slice(0, 3).map(l => l.id);
-    return [...car, 'friday'];
+  function lotsFor(place, st) {
+    st = st || { profile: 'commuter' };
+    let ids;
+    if (place.lots) ids = place.lots.slice();
+    else {
+      const byDist = Object.values(LOTS).filter(l => l.kind !== 'pr').sort((a, b) => distM(a.ll, place.ll) - distM(b.ll, place.ll));
+      ids = byDist.filter(l => accessOf(l, st).ok).slice(0, 3).map(l => l.id);
+      const near = byDist[0]; // also show the closest deck, even when it isn't open to you
+      if (near && !ids.includes(near.id) && distM(near.ll, place.ll) < 400) ids.push(near.id);
+      ids.push('friday');
+    }
+    if (st.profile === 'commuter' && !ids.includes(st.permit || DEFAULT_PERMIT) && !(place.lots && place.lots.length === 1)) ids.push(st.permit || DEFAULT_PERMIT);
+    return ids;
   }
   function stopFor(place) {
     return STOPS.slice().sort((a, b) => distM(a.ll, place.ll) - distM(b.ll, place.ll))[0];
   }
-  function usualFor(place, profile) {
+  function usualFor(place, st) {
+    const profile = st.profile;
+    if (profile === 'commuter') { // your own permit deck, if it's a reasonable walk
+      const mine = LOTS[st.permit || DEFAULT_PERMIT];
+      if (mine && walkMin(mine.ll, place.ll) <= 15) return mine.id;
+    }
     const u = USUAL[profile][place.id];
-    if (u) return u;
+    if (u && accessOf(LOTS[u], st).ok) return u;
     if (profile === 'pr') return 'friday';
-    const ids = lotsFor(place).filter(id => LOTS[id].access[profile].ok && LOTS[id].kind !== 'pr');
+    const ids = lotsFor(place, st).filter(id => accessOf(LOTS[id], st).ok && LOTS[id].kind !== 'pr');
     return ids[0] || 'friday';
   }
 
@@ -205,7 +261,7 @@ const MP = (() => {
     return lot.drive * (d1 + .6) / (d0 + .6);
   }
   function planFor(id, st, place) {
-    const lot = LOTS[id], acc = lot.access[st.profile];
+    const lot = LOTS[id], acc = accessOf(lot, st);
     const tf = trafficAt(lot, st.day, st.t, st.game);
     const drive = Math.max(1, Math.round(driveBase(lot, st.start) * tf)), arrive = st.t + drive;
     const occNow = occAt(lot, st.day, st.t, st.game), occArr = occAt(lot, st.day, arrive, st.game);
@@ -239,10 +295,10 @@ const MP = (() => {
     };
   }
   function compute(st, place) {
-    const plans = lotsFor(place).map(id => planFor(id, st, place)).sort((a, b) => (a.score - b.score) || (a.total - b.total));
+    const plans = lotsFor(place, st).map(id => planFor(id, st, place)).sort((a, b) => (a.score - b.score) || (a.total - b.total));
     const byId = {}; plans.forEach(p => byId[p.id] = p);
     const best = plans.find(p => p.usable) || null;
-    const usual = byId[usualFor(place, st.profile)] || plans[0];
+    const usual = byId[usualFor(place, st)] || plans[0];
     return { place, plans, byId, best, usual };
   }
   function legsOf(p) {
@@ -281,7 +337,7 @@ const MP = (() => {
 
   return {
     clamp, last, interp, fmtT, pct, distM, walkMin,
-    DEFAULT_HOME, EVENT_CENTER, PLACES, LOTS, STOPS, PROFILES, DAYS, DAYS_L, EVENT, DAY_A, DAY_B, STAY,
-    lotsFor, stopFor, usualFor, occAt, trafficAt, searchMin, stOf, trafWord, peakOf, planFor, compute, legsOf, insightOf,
+    DEFAULT_HOME, EVENT_CENTER, PLACES, LOTS, STOPS, PROFILES, DAYS, DAYS_L, EVENT, DAY_A, DAY_B, STAY, DEFAULT_PERMIT, PERMIT_DECKS,
+    accessOf, lotsFor, stopFor, usualFor, occAt, trafficAt, searchMin, stOf, trafWord, peakOf, planFor, compute, legsOf, insightOf,
   };
 })();
