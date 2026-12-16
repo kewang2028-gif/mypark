@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MyPark · Know where you’ll park before you leave</title>
+  <meta name="description" content="MyPark forecasts how full each campus lot will be when you arrive and ranks every way to get to class. A student concept prototype for UNC–Chapel Hill.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23007aff'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='800' font-size='19' text-anchor='middle' fill='white'%3EP%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+  <link href="css/base.css" rel="stylesheet">
+  <link href="css/landing.css" rel="stylesheet">
+  <script>
+    (function () {
+      var t = 'auto';
+      try { t = (JSON.parse(localStorage.getItem('mypark:v1') || '{}').theme) || 'auto'; } catch (e) {}
+      var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="index.html"><span class="logo">P</span>MyPark</a>
+      <nav aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#try">Try it</a>
+        <a href="#how">How it works</a>
+        <a href="#about">About</a>
+        <a class="btn pri" href="app.html">Open the map</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <span class="eyebrow"><svg class="ico" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M12 21s6.5-6 6.5-11.2a6.5 6.5 0 0 0-13 0C5.5 15 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></svg>Concept pilot · UNC–Chapel Hill</span>
+          <h1>Know where you’ll park <span>before you leave.</span></h1>
+          <p class="lead">MyPark forecasts how full each campus lot will be when you arrive, then ranks every way to get there: drive and park, or park and ride the bus.</p>
+          <div class="cta">
+            <a class="btn pri" href="app.html">Open the map</a>
+            <a class="btn" href="#try">See it work</a>
+          </div>
+          <p class="fine">Student concept prototype. Not an official UNC service. All conditions are simulated.</p>
+        </div>
+        <div class="device" aria-label="Preview of the MyPark map">
+          <div id="heroMap" aria-hidden="true"></div>
+          <div class="search glass"><svg class="ico" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>Kenan-Flagler Business School</div>
+          <div class="float glass">
+            <div class="t"><small>Best option</small><b id="heroMin">– min</b><span id="heroSub">Calculating…</span></div>
+            <a class="go" href="app.html#to=kfbs">Go</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block alt" id="features">
+      <div class="wrap">
+        <p class="kicker">Three questions, answered before you grab your keys</p>
+        <h2 class="big">Parking, planned like a map app.</h2>
+        <p class="sub">Search where you’re going. MyPark does the rest, with a clean map that works the way you already expect.</p>
+        <div class="feats">
+          <div class="feat"><div class="fi" style="background:var(--green)"><svg class="ico" viewBox="0 0 24 24"><path d="M9 19V6h4.2a3.6 3.6 0 0 1 0 7.2H9"/></svg></div><h3>Will there be space?</h3><p>Every lot on the map shows how full it should be, colored green to red. Tap one for today’s curve and a week-long heatmap.</p></div>
+          <div class="feat"><div class="fi" style="background:var(--blue)"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></div><h3>When does it peak?</h3><p>Drag the time slider, or press play, and watch lots fill and traffic build across the day. The best plan updates as you scrub.</p></div>
+          <div class="feat"><div class="fi" style="background:var(--indigo)"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg></div><h3>What’s fastest door to door?</h3><p>Drive, find a space, walk, or ride the bus: ranked for your permit. Tap Go for animated turn-by-turn directions on real streets.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="try">
+      <div class="wrap play">
+        <div>
+          <p class="kicker">Try it here</p>
+          <h2 class="big">Watch campus fill up.</h2>
+          <p class="sub">You’re heading to Kenan-Flagler with a commuter permit. Drag to change when you leave. Around midday your usual deck fills, and MyPark finds you a faster option.</p>
+          <div class="cta" style="margin-top:24px"><a class="btn pri" href="app.html#to=kfbs" id="tryOpen">Open this trip in the map</a></div>
+        </div>
+        <div class="panelx" role="group" aria-label="Interactive occupancy demo">
+          <div class="ptop">
+            <output id="pOut" for="pRange">11:50 AM</output>
+            <div class="seg" id="pDays" role="radiogroup" aria-label="Day"></div>
+          </div>
+          <label class="vh" for="pRange">Leave at</label>
+          <input type="range" id="pRange" min="420" max="1140" step="5" value="710">
+          <div class="ticks" aria-hidden="true"><span>7 AM</span><span>10 AM</span><span>1 PM</span><span>4 PM</span><span>7 PM</span></div>
+          <div id="pLots"></div>
+          <div class="answer" id="pAns" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block alt" id="how">
+      <div class="wrap">
+        <p class="kicker">How it works</p>
+        <h2 class="big">From search to parked in four steps.</h2>
+        <div class="steps">
+          <div class="step"><h3>Search</h3><p>Pick a building, a favorite, or drop a pin anywhere on the map.</p></div>
+          <div class="step"><h3>Compare</h3><p>See every lot and the park-and-ride, ranked by total door-to-door time and the odds of finding space.</p></div>
+          <div class="step"><h3>Pick a time</h3><p>Scrub through the day to find when to leave. Game days reshuffle the plan automatically.</p></div>
+          <div class="step"><h3>Go</h3><p>Follow turn-by-turn directions to the lot, then walking or bus directions to the door.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="about">
+      <div class="wrap">
+        <p class="kicker">Built honestly</p>
+        <h2 class="big">What’s real, and what’s simulated.</h2>
+        <p class="sub">MyPark is a student concept. It shows how a parking planner could work, using facility names verified from public UNC pages and a small built-in model for everything else.</p>
+        <div class="honest">
+          <div class="feat">
+            <h3>Verified from UNC sources (Oct 2026)</h3>
+            <ul>
+              <li><b>Rams Head Deck, Morehead Planetarium Lot, Raleigh Road Lot:</b> listed as visitor hourly parking by <a href="https://move.unc.edu/parking/meters" target="_blank" rel="noopener">UNC Transportation and Parking</a>.</li>
+              <li><b>Dogwood Deck:</b> for UNC Health patients and visitors, per <a href="https://move.unc.edu/parking/visitor-parking/health-care-visitors" target="_blank" rel="noopener">UNC Transportation and Parking</a>.</li>
+              <li><b>Business School Deck:</b> named in Kenan-Flagler’s <a href="https://www.kenan-flagler.unc.edu/programs/mba/full-time-mba/admissions/interviews-visits/getting-to-campus/" target="_blank" rel="noopener">visitor directions</a>.</li>
+              <li><b>Friday Center Park &amp; Ride:</b> served by fare-free Chapel Hill Transit, per UNC’s <a href="https://move.unc.edu/cap/park-ride/" target="_blank" rel="noopener">Commuter Alternative Program</a>.</li>
+              <li><b>Game days:</b> UNC reserves lots for home football games, per its <a href="https://move.unc.edu/events/football" target="_blank" rel="noopener">football parking page</a>.</li>
+            </ul>
+          </div>
+          <div class="feat">
+            <h3>Simulated in this demo</h3>
+            <ul>
+              <li><b>All conditions:</b> occupancy, time to find a space, traffic, bus times and confidence come from a small deterministic model.</li>
+              <li><b>The game-day scenario:</b> the 6 PM kickoff and the 1 PM Rams Head reservation are invented, not UNC announcements.</li>
+              <li><b>Permit profiles</b> are scenario settings, not statements of what a real permit allows.</li>
+              <li><b>Map pins</b> beyond the four verified destinations are approximate. Streets and routes come from OpenStreetMap.</li>
+              <li><b>A real pilot</b> would count cars with anonymous entrance and exit counts: no plates, no identities, no enforcement.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="final alt">
+      <div class="wrap">
+        <h2 class="big">Ready when you are.</h2>
+        <a class="btn pri" href="app.html" style="height:52px;padding:0 28px;border-radius:26px;font-size:17px">Open the map</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>MyPark is a student concept prototype. Not an official UNC service and not affiliated with UNC or Apple. “MyPark” is a working name only.</span>
+      <span>Map data © OpenStreetMap contributors · © CARTO</span>
+    </div>
+  </footer>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+  (() => {
+    const $ = s => document.querySelector(s);
+    const st = { profile: 'commuter', day: 1, t: 710, game: false, start: MP.DEFAULT_HOME.ll };
+    const place = MP.PLACES.kfbs;
+    const dark = document.documentElement.dataset.theme === 'dark';
+    if (dark) document.querySelector('meta[name=theme-color]').content = '#000000';
+
+    // hero: live, non-interactive map preview
+    let heroPins = {};
+    if (window.maplibregl) {
+      const m = new maplibregl.Map({
+        container: 'heroMap', interactive: false, attributionControl: { compact: true },
+        style: dark ? 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json' : 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json',
+        bounds: [[-79.0515, 35.8995], [-79.0395, 35.9148]], fitBoundsOptions: { padding: { top: 76, bottom: 110, left: 36, right: 36 } },
+      });
+      MP.lotsFor(place).filter(id => id !== 'friday').concat('morehead', 'dogwood').forEach(id => {
+        const wrap = document.createElement('div'), el = document.createElement('div');
+        el.className = 'mini-pin'; el.innerHTML = '<i>P</i><span></span>';
+        wrap.appendChild(el); heroPins[id] = el;
+        new maplibregl.Marker({ element: wrap }).setLngLat([MP.LOTS[id].ll[1], MP.LOTS[id].ll[0]]).addTo(m);
+      });
+      const d = document.createElement('div');
+      d.innerHTML = '<div style="width:30px;height:30px;border-radius:50%;background:#5856d6;border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.3)"></div>';
+      new maplibregl.Marker({ element: d }).setLngLat([place.ll[1], place.ll[0]]).addTo(m);
+    }
+
+    // interactive demo
+    const range = $('#pRange'), out = $('#pOut'), days = $('#pDays');
+    days.innerHTML = MP.DAYS.map((d, i) => `<button role="radio" data-d="${i}" aria-checked="${i === st.day}">${d}</button>`).join('');
+    days.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { st.day = +b.dataset.d; render(); } });
+    range.addEventListener('input', () => { st.t = +range.value; render(); });
+    function render() {
+      const c = MP.compute(st, place);
+      out.textContent = MP.fmtT(st.t);
+      range.style.setProperty('--p', ((st.t - 420) / 720 * 100) + '%');
+      days.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', +b.dataset.d === st.day));
+      $('#pLots').innerHTML = c.plans.map(p => {
+        const s = MP.stOf(p.occArr), best = c.best && c.best.id === p.id;
+        const why = !p.acc.ok ? p.acc.label : `${p.total} min door to door${best ? ' · best' : ''}`;
+        return `<div class="lotbar st-${p.acc.ok ? s.k : 'good'}" style="${p.acc.ok ? '' : 'opacity:.45'}">
+          <i>${p.lot.kind === 'pr' ? '<svg class="ico" viewBox="0 0 24 24" style="width:16px;height:16px"><rect x="5" y="4" width="14" height="13" rx="2.5"/><path d="M5 11h14M8 17v2.5M16 17v2.5"/></svg>' : 'P'}</i>
+          <div><b>${p.lot.short}${best ? ' <span style="color:var(--green);font-size:12px;font-weight:700">BEST</span>' : ''}</b><span>${why}</span><div class="m"><em style="width:${Math.round(p.occArr)}%"></em></div></div>
+          <strong>${Math.round(p.occArr)}%</strong></div>`;
+      }).join('');
+      $('#pAns').textContent = MP.insightOf(c, st);
+      const dayName = MP.DAYS[st.day].toLowerCase();
+      $('#tryOpen').href = `app.html#to=kfbs&day=${dayName}&t=${st.t}`;
+      if (c.best) {
+        $('#heroMin').textContent = `${c.best.total} min`;
+        $('#heroSub').textContent = `via ${c.best.lot.short} · ${Math.round(c.best.occArr)}% full on arrival`;
+      }
+      for (const id in heroPins) {
+        const o = MP.occAt(MP.LOTS[id], st.day, st.t, false);
+        heroPins[id].className = `mini-pin st-${MP.stOf(o).k}`;
+        heroPins[id].querySelector('span').textContent = Math.round(o) + '%';
+      }
+    }
+    render();
+  })();
+  </script>
+</body>
+</html>
