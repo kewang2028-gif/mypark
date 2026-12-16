@@ -42,17 +42,15 @@
   </aside>
 
   <div class="timebar glass" id="timebar" role="group" aria-label="Departure time">
-    <button class="tplay" id="tplay" aria-label="Play the day"><svg class="ico" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
-    <div class="tmid">
-      <div class="ttop">
-        <output id="tout" for="trange">11:50 AM</output>
-        <div class="tdays" id="tdays" role="radiogroup" aria-label="Day of the week"></div>
-      </div>
-      <label class="vh" for="trange">Leave at</label>
-      <input type="range" id="trange" min="420" max="1140" step="5" value="710">
-      <div class="tticks" aria-hidden="true"><span>7a</span><span>9a</span><span>11a</span><span>1p</span><span>3p</span><span>5p</span><span>7p</span></div>
-    </div>
-    <button class="tnow" id="tnow">Now</button>
+    <label class="tday">
+      <span class="vh">Day of the week</span>
+      <select id="tday"></select>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+    </label>
+    <output id="tout" for="trange">11:50 AM</output>
+    <label class="vh" for="trange">Leave at</label>
+    <input type="range" id="trange" min="420" max="1140" step="5" value="710">
+    <button class="tnow" id="tnow" aria-label="Leave now" title="Leave now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 4v3.5h3.5"/><path d="M12 8v4l2.8 1.8"/></svg></button>
   </div>
 
   <div class="mapctl" id="mapctl">
