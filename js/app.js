@@ -44,7 +44,8 @@
   const KEY = 'mypark:v1';
   let store = {};
   try { store = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { store = {}; }
-  store = Object.assign({ theme: 'auto', profile: 'commuter', home: null, favs: [], recents: [], traffic: true, labels: true, tipped: false }, store);
+  store = Object.assign({ theme: 'auto', profile: 'commuter', permit: MP.DEFAULT_PERMIT, home: null, favs: [], recents: [], traffic: true, labels: true, tipped: false }, store);
+  if (!(MP.LOTS[store.permit] && MP.LOTS[store.permit].permitDeck)) store.permit = MP.DEFAULT_PERMIT;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* private mode */ } };
   const homeOf = () => store.home || MP.DEFAULT_HOME;
   const slim = p => ({ id: p.id, name: p.name, short: p.short, sub: p.sub, ll: p.ll, cat: p.cat });
@@ -53,7 +54,7 @@
   /* ───────── state ───────── */
   const S = {
     place: null, view: 'home', lotId: null, sel: null, selManual: false,
-    profile: store.profile, day: 1, t: 710, game: false,
+    profile: store.profile, permit: store.permit, day: 1, t: 710, game: false,
     start: homeOf().ll, startName: 'Home', usingGeo: false,
     q: '', results: [], ext: [], active: -1, prevView: 'home',
   };
@@ -254,7 +255,7 @@
     const inPlan = C ? new Set(C.plans.map(p => p.id)) : null;
     const selLot = S.view === 'lot' ? S.lotId : (C ? S.sel : null);
     for (const id in lotMk) {
-      const lot = LOTS[id], o = MP.occAt(lot, S.day, S.t, S.game), st = MP.stOf(o), ok = lot.access[S.profile].ok;
+      const lot = LOTS[id], o = MP.occAt(lot, S.day, S.t, S.game), st = MP.stOf(o), ok = accOf(lot).ok;
       const el = lotMk[id].el;
       el.className = `lotpin st-${st.k}${ok ? '' : ' off'}${inPlan && !inPlan.has(id) ? ' dim' : ''}${selLot === id ? ' sel' : ''}`;
       $('.lv', el).textContent = store.labels ? pct(o) + '%' : '';
@@ -289,7 +290,8 @@
   }
 
   /* ───────── model glue ───────── */
-  const stFor = () => ({ profile: S.profile, day: S.day, t: S.t, game: S.game, start: S.start });
+  const stFor = () => ({ profile: S.profile, permit: S.permit, day: S.day, t: S.t, game: S.game, start: S.start });
+  const accOf = lot => MP.accessOf(lot, stFor());
   function recompute() {
     if (!S.place) { C = null; return false; }
     C = MP.compute(stFor(), S.place);
@@ -329,10 +331,11 @@
       <span class="rr">${d.toFixed(1)} mi</span></button>`;
   }
   function lotRow(lot, act = 'lot', i = '') {
-    const o = MP.occAt(lot, S.day, S.t, S.game), st = MP.stOf(o), ok = lot.access[S.profile].ok;
+    const o = MP.occAt(lot, S.day, S.t, S.game), st = MP.stOf(o), acc = accOf(lot), ok = acc.ok;
+    const pay = lot.permitDeck && S.profile === 'commuter' && ok ? 'Your permit deck' : lot.pay;
     return `<button class="row opt st-${ok ? st.k : 'off'}${ok ? '' : ' off'}${S.active === +i && act === 'res-lot' ? ' act' : ''}" data-act="${act}" data-id="${lot.id}" data-i="${i}">
       <span class="ri sq">${lot.kind === 'pr' ? ico('bus') : 'P'}</span>
-      <span class="rt"><b>${esc(lot.short)}</b><span>${esc(lot.pay)} · ${ok ? st.t : esc(lot.access[S.profile].label)}</span></span>
+      <span class="rt"><b>${esc(lot.short)}</b><span>${esc(pay)} · ${ok ? st.t : esc(acc.label)}</span></span>
       <span class="rr" style="width:64px"><b>${pct(o)}%</b><span class="meter"><i style="width:${pct(o)}%"></i></span></span></button>`;
   }
   function viewHome() {
@@ -381,6 +384,7 @@
       <div class="seg full" role="radiogroup" aria-label="Parking profile">
         ${Object.entries(MP.PROFILES).map(([k, v]) => `<button role="radio" data-act="profile" data-id="${k}" aria-checked="${S.profile === k}">${v}</button>`).join('')}
       </div>
+      ${S.profile === 'commuter' ? permitPicker() : ''}
       <div class="insight${S.game ? ' ev' : ''}">${ico(S.game ? 'flag' : 'bulb')}<span>${esc(MP.insightOf(C, stFor()))}</span></div>
       <div class="card best">
         <div class="bh">
@@ -423,8 +427,19 @@
       }).join('')}</div>
       <p class="note">Tap a route on the map or a row to compare. Drag the time slider to see how the answer changes through the day. All conditions are simulated.${usualNote}</p>`;
   }
+  function permitPicker() {
+    const decks = MP.PERMIT_DECKS().sort((a, b) => a.short.localeCompare(b.short));
+    return `<label class="permitrow">${ico('car')}<span>Permit deck</span>
+      <select id="permitSel" aria-label="Your permit deck">${decks.map(l => `<option value="${l.id}"${l.id === S.permit ? ' selected' : ''}>${esc(l.short)}</option>`).join('')}</select>${ico('chev', 'chev')}</label>`;
+  }
+  function setPermit(id) {
+    if (!(LOTS[id] && LOTS[id].permitDeck) || id === S.permit) return;
+    S.permit = id; store.permit = id; save(); S.selManual = false;
+    update({ routes: true, fit: S.view === 'place' });
+    toast(`Permit deck: ${LOTS[id].short}`);
+  }
   function viewLot() {
-    const lot = LOTS[S.lotId], acc = lot.access[S.profile], plan = C && C.byId[S.lotId];
+    const lot = LOTS[S.lotId], acc = accOf(lot), plan = C && C.byId[S.lotId];
     const pk = MP.peakOf(lot, S.day, S.game);
     return `
       <div class="phead">
@@ -442,7 +457,7 @@
         <h4>This week</h4><p>How full it gets by hour. Tap a square to jump there.</p>
         <div class="heat">${heatHTML(lot)}</div>
       </div>
-      <div class="card access ${acc.ok ? 'st-good' : 'st-crit'}">${ico(acc.ok ? 'check' : 'lock')}<div><b>${esc(acc.label)}</b> · ${esc(MP.PROFILES[S.profile])}<br><span style="color:var(--ink-2)">${esc(acc.note)}</span></div></div>
+      <div class="card access ${acc.ok ? 'st-good' : 'st-crit'}">${ico(acc.ok ? 'check' : 'lock')}<div><b>${esc(acc.label)}</b> · ${esc(MP.PROFILES[S.profile])}<br><span style="color:var(--ink-2)">${esc(acc.note)}</span>${lot.permitDeck && S.profile === 'commuter' && !acc.ok ? `<br><button class="lnk" style="margin-top:6px" data-act="permit" data-id="${lot.id}">Make this my permit deck</button>` : ''}</div></div>
       ${plan && plan.restricted ? `<div class="card access st-crit">${ico('warn')}<div>${esc(plan.restricted)}</div></div>` : ''}
       <div class="card access st-off">${ico('info')}<div style="color:var(--ink-2)">${esc(lot.verified)}</div></div>
       <div class="acts">
@@ -492,7 +507,7 @@
     const svg = $('#chart'); if (!svg) return;
     let drag = false;
     const at = e => { const r = svg.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * 340; return clamp(Math.round((420 + (x - 26) / 306 * 720) / 5) * 5, 420, 1140); };
-    svg.addEventListener('pointerdown', e => { drag = true; svg.setPointerCapture(e.pointerId); stopPlay(); setTimeLight(at(e)); });
+    svg.addEventListener('pointerdown', e => { drag = true; svg.setPointerCapture(e.pointerId); setTimeLight(at(e)); });
     svg.addEventListener('pointermove', e => { if (drag) setTimeLight(at(e)); });
     const end = () => { if (drag) { drag = false; update(); } };
     svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
@@ -574,6 +589,7 @@
     update({ routes: true, fit: !!S.place });
   }
 
+  pbody.addEventListener('change', e => { if (e.target.id === 'permitSel') setPermit(e.target.value); });
   pbody.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const id = b.dataset.id, act = b.dataset.act;
@@ -593,13 +609,14 @@
       case 'clear-recents': store.recents = []; save(); renderPanel(); break;
       case 'sel': select(id); break;
       case 'profile': S.profile = id; store.profile = id; save(); S.selManual = false; update({ routes: true, fit: true }); break;
+      case 'permit': setPermit(id); break;
       case 'go': startNav(); break;
       case 'golot': {
         if (S.place && C && C.byId[S.lotId]) { S.sel = S.lotId; S.selManual = true; recompute(); startNav(); }
         else { const lot = LOTS[S.lotId]; openPlace({ id: 'lot:' + lot.id, name: lot.name, short: lot.short, sub: lot.pay, ll: lot.ll, cat: 'Parking', lots: [lot.id] }, { recent: false }); setTimeout(startNav, 50); }
         break;
       }
-      case 'heat': stopPlay(); S.day = +b.dataset.d; S.t = +b.dataset.t; update(); break;
+      case 'heat': S.day = +b.dataset.d; S.t = +b.dataset.t; update(); break;
       case 'now': setNow(); break;
       case 'homeset': S.view = 'homeset'; update(); if (isMobile()) setSheet('mid'); break;
       case 'home-geo': locate(true); break;
@@ -662,25 +679,17 @@
   $('#qclr').addEventListener('click', () => { clearSearch(); qEl.focus(); });
 
   /* ───────── time bar ───────── */
-  const tr = $('#trange'), tout = $('#tout'), tdays = $('#tdays'), tplay = $('#tplay');
-  tdays.innerHTML = DAYS.map((d, i) => `<button role="radio" data-d="${i}" aria-checked="false">${d}</button>`).join('');
-  tdays.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; S.day = +b.dataset.d; update(); });
-  tr.addEventListener('input', () => { stopPlay(); S.t = +tr.value; update(); });
+  const tr = $('#trange'), tout = $('#tout'), tday = $('#tday');
+  tday.innerHTML = DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join('');
+  tday.addEventListener('change', () => { S.day = +tday.value; update(); });
+  tr.addEventListener('input', () => { S.t = +tr.value; update(); });
   function updateTimebar() {
     tr.value = S.t; tr.style.setProperty('--p', ((S.t - 420) / 720 * 100) + '%');
-    tout.innerHTML = `${fmtT(S.t)} <small>${S.place && C ? '· arrive ' + fmtT(C.byId[S.sel].classAt) : 'departure'}</small>`;
-    $$('button', tdays).forEach(b => b.setAttribute('aria-checked', +b.dataset.d === S.day));
+    tout.textContent = fmtT(S.t);
+    tout.title = S.place && C ? `Leave ${fmtT(S.t)} · arrive ${fmtT(C.byId[S.sel].classAt)}` : `Leave ${fmtT(S.t)}`;
+    tday.value = String(S.day);
   }
-  let playT = null;
-  function stopPlay() { if (playT) { clearInterval(playT); playT = null; tplay.innerHTML = `<svg class="ico" viewBox="0 0 24 24">${IC.play}</svg>`; tplay.setAttribute('aria-label', 'Play the day'); } }
-  tplay.addEventListener('click', () => {
-    if (playT) return stopPlay();
-    tplay.innerHTML = `<svg class="ico" viewBox="0 0 24 24">${IC.pause}</svg>`; tplay.setAttribute('aria-label', 'Pause');
-    if (S.t >= 1140) S.t = 420;
-    playT = setInterval(() => { S.t += 5; if (S.t > 1140) { S.t = 1140; stopPlay(); } update(); }, 110);
-  });
   function setNow() {
-    stopPlay();
     const d = new Date(), wd = d.getDay();
     let t = Math.round((d.getHours() * 60 + d.getMinutes()) / 5) * 5, msg = '';
     if (wd === 0 || wd === 6) { S.day = 0; msg = 'Weekends aren’t modeled. Showing Monday.'; } else S.day = wd - 1;
@@ -839,7 +848,7 @@
     if (!S.place || !C) return;
     const p = C.byId[S.sel];
     if (!p.usable) return toast('That option isn’t available in this scenario');
-    stopPlay(); ctx.hidden = true; pop.hidden = true;
+    ctx.hidden = true; pop.hidden = true;
     toast('Starting…');
     const g = await legGeoms(p);
     const legs = [{ k: 'drive', label: 'Drive', min: p.drive, L: prep(g.drive.coords), steps: g.drive.steps, fb: p.lot.steps, c: 'var(--blue)' },
@@ -1005,6 +1014,7 @@
       if (S.view === 'lot' && S.lotId) h.set('lot', S.lotId);
       h.set('day', DAYS[S.day].toLowerCase()); h.set('t', S.t);
       if (S.profile !== 'commuter') h.set('profile', S.profile);
+      else if (S.permit !== MP.DEFAULT_PERMIT) h.set('permit', S.permit);
       if (S.game) h.set('game', '1');
       history.replaceState(null, '', '#' + h.toString());
     }, 250);
@@ -1015,6 +1025,7 @@
     if (d >= 0) S.day = d;
     const t = +h.get('t'); if (t >= 420 && t <= 1140) S.t = Math.round(t / 5) * 5;
     if (MP.PROFILES[h.get('profile')]) S.profile = h.get('profile');
+    const pm = h.get('permit'); if (pm && LOTS[pm] && LOTS[pm].permitDeck) S.permit = pm;
     S.game = h.get('game') === '1';
     return { to: h.get('to'), lot: h.get('lot') };
   }
@@ -1034,7 +1045,7 @@
       else if (NAV) endNav();
       else if (S.view === 'lot' || S.view === 'homeset') back();
       else if (S.place) closePlace();
-    } else if (e.key === ' ' && !typing && !NAV && e.target === document.body) { e.preventDefault(); tplay.click(); }
+    }
   });
 
   /* ───────── map events ───────── */
